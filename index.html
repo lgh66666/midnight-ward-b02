@@ -1,182 +1,189 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#070d0f"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>午夜医院 · 终焉考场</title><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="午夜医院">
-<style>
-*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}html,body{margin:0;height:100%;width:100%;overflow:hidden;overscroll-behavior:none;background:#04090a;color:#e6e9dc;font:15px system-ui,sans-serif}
-main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
-canvas,#pad,#cover,#turn{position:absolute;inset:0;width:100%;height:100%;border:0;outline:none}
-#pad{z-index:2}#cover{z-index:4;background:linear-gradient(90deg,#03090bf7 0%,#061114ce 39%,#09101322 85%),url(ward.png) 40% center/cover;display:flex;align-items:center;padding:5% 8%}
-#cover:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 3px,#03131633 4px)}
-section{position:relative;z-index:1}small{color:#9dd4c5;letter-spacing:.23em;font-weight:600;font-size:clamp(12px,2.9vh,18px)}
-h1{font-size:clamp(36px,12vh,88px);margin:2.5vh 0 3vh;letter-spacing:.08em;line-height:1.16;font-family:serif}
-p{color:#b6c8c5;line-height:1.7;font-size:clamp(13px,3.6vh,19px);margin:2vh 0}
-button{min-width:225px;min-height:49px;background:#ffc478;color:#131614;border:0;font-size:17px;font-weight:700;letter-spacing:.1em;padding:13px 28px;margin-top:2vh}
-#status{max-width:70vw;font-size:clamp(12px,3.1vh,16px);color:#ddd9c8}#bar{height:4px;background:#90dcca;width:0%;transition:width .3s}
-#turn{z-index:6;display:none;background:#071114;text-align:center;place-content:center}#turn b{font-size:26px}#turn i{display:block;border:2px solid #ffc478;border-radius:9px;margin:0 auto 32px;width:100px;height:54px;transform:rotate(-14deg)}
-@media (orientation:portrait){#turn{display:grid}}[hidden]{display:none!important}
-#install{color:#9dd4c5;font-size:clamp(12px,3vh,16px);margin:0}
-#turn p{max-width:82vw}#turn{justify-items:center}#turn .guide{color:#fbc784}
-@media(max-height:370px){h1{font-size:30px;margin:5px 0}p{margin:5px 0;line-height:1.4}button{margin-top:4px;min-height:40px;padding:9px 22px}}
-</style>
-<main><canvas id="unity" width="960" height="540" tabindex="-1"></canvas><div id="pad"></div>
-<div id="cover"><section><small>终焉考场　/　隔离区 B02</small><h1>午夜医院</h1>
-<p>左侧拖动移动，推满奔跑。右侧滑动转向。<br>找到保险丝，查清入院记录，逃出隔离门。</p>
-<button id="go">进入病区</button><div id="bar"></div>
-<p id="status">建议佩戴耳机，先调低音量。含追逐与惊吓。</p><p id="install">首次进入约 10.7 MB · 支持断点续传</p></section></div>
-<div id="turn"><i></i><b>请横屏游玩</b><p>关闭屏幕方向锁定，横向握持手机</p><p class="guide">iPhone 用户可在 Safari 轻点「分享」，<br>选择「添加到主屏幕」。</p><p id="ready"></p></div></main>
-
-<script>
-const canvas=document.querySelector('canvas'),pad=document.querySelector('#pad'),go=document.querySelector('#go'),statusLine=document.querySelector('#status'),cover=document.querySelector('#cover'),bar=document.querySelector('#bar');
-let player,starting=false;
-const embedded=/MicroMessenger|QQ\/|Weibo|; wv\)/i.test(navigator.userAgent);
-if(embedded){
- const tip='如无法启动，点右上角「…」，选择在浏览器中打开。';
- document.querySelector('#turn .guide').textContent=tip;
- statusLine.textContent=tip;
-}
-function installMessage(m){document.querySelector('#install').textContent=m;document.querySelector('#ready').textContent=m}
-const shell=(async()=>{
- try{
-  await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
-  await navigator.serviceWorker.ready;
-  return !!(await caches.match(new URL('index.html?v=6',location.href)));
- }catch{return false}
-})();
-function size(){
- let r=pad.getBoundingClientRect();if(!r.width||r.width<r.height)return;
- const scale=Math.min(devicePixelRatio,1280/r.width,720/r.height);
- canvas.width=Math.round(scale*r.width);canvas.height=Math.round(scale*r.height);
-}
-function send(s){if(player)player.SendMessage('Midnight','TouchEvent',s)}
-function touch(t,e){
- e.preventDefault();let r=pad.getBoundingClientRect();
- if(t==='down')pad.setPointerCapture(e.pointerId);
- send([t,e.pointerId,Math.round(1280*(e.clientX-r.left)/r.width),Math.round(720*(e.clientY-r.top)/r.height)].join(','));
-}
-pad.onpointerdown=e=>touch('down',e);pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))touch('move',e)};
-pad.onpointerup=pad.onpointercancel=e=>touch('up',e);
-window.oncontextmenu=e=>e.preventDefault();
-document.addEventListener('visibilitychange',()=>{if(document.hidden)send('pause')});
-window.addEventListener('resize',()=>{if(innerHeight>innerWidth)send('pause');size()});
-const parts=[[0, 18903, "5c52c24c660c50d07b81ebb6455d62b5af6208048c4c44956c66eb0c7dc87b94"], [1, 438021, "941058450f32f754420723cca04d4ccc28284dd51eb81dfba857c70d4784e3ab"], [2, 786432, "7aadd63356076739e471319be50753c7db647511a3a61fa56a5d2611200029ad"], [2, 786432, "826f0528a1cc6ba3fbf668d19c0022741098afec7244b06f0b1e7fe8ab997c97"], [2, 586523, "53980e9e3bcceb5c4229d0e362ccff9fa4fa17f2ec1bc7b75b1decb659178291"], [3, 786432, "3326f1364210c01e70b193236201a3ef00b24a7444eac045f6dfe0a43207741b"], [3, 786432, "68f2bd7771d949b6344d95a0c79f2b8771c3323fc0837f0b58bf5efe8db0fdd4"], [3, 786432, "d70d235573b6689432a0c044c4b18c9c1487b8e48f6cb7748de8ffe6f0107d4b"], [3, 786432, "aa5f9e04e9d5755821bf4afe9a0845d7fecd6ef97929bfd344217a9176cfbc7c"], [3, 786432, "1b57680d7c0c9db9ebc8f05ac636a8b2ec7cfb2c78315d40eba00cc53532fb65"], [3, 786432, "4faf29b42292c361a6298ae459d6fdd5d595cfc570114f79b811265eaf875ed8"], [3, 786432, "5cf51044f95d9b87f6f07d1049d8ea382ca8d15d1c3b1c1c8fbc8d276663f93d"], [3, 786432, "a2d123f965768c5ead0d2da1ea585226bdb9abe65ecc1d54c20696b3d6b05856"], [3, 786432, "475c7e8706fc0f86283d411a80ac2a10a18ce42f196b8af1d071f05478fbd0b2"], [3, 786432, "9cd25fdeabebb8a4925d19fad9487cfe13d97a9ac55f9c51eb372e79d978c31f"], [3, 188119, "749a25a9bc848531e1702887ad0ad0a9a0e24f5abae02cee3043cffff0e0a1e6"]];
-const cdn='https://cdn.jsdelivr.net/gh/lgh66666/midnight-ward-b02@563f4fb87abd59ec1b1a49c1564bea2bc845e8d6/';
-const buffers=[],counts=parts.map(()=>0),total=parts.reduce((a,p)=>a+p[1],0);
-let alternate=false,saved=true,boot=false,watch;
-function timed(p,ms){
- let timer;
- return Promise.race([p,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('timeout')),ms))]).finally(()=>clearTimeout(timer));
-}
-async function valid(b,p){
- if(b.byteLength!==p[1])return false;
- const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',b));
- return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')===p[2];
-}
-async function download(){
- const store=await timed(Promise.resolve().then(()=>caches.open('ward-parts-v1')),2000).catch(()=>null);
- let next=0,failed=false,slow=false;
- const start=Date.now();
- function paint(){
-  const n=counts.reduce((a,b)=>a+b,0);
-  bar.style.width=85*n/total+'%';
-  statusLine.textContent='载入资源  '+(n/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB · '+Math.floor((Date.now()-start)/1000)+' 秒';
- }
- const clock=setInterval(paint,300);
- async function get(i){
-  const p=parts[i],file='Build/parts/'+p[2].slice(0,16)+'.bin',key=new URL(file,location.href).href;
-  if(buffers[i])return;
-  if(store)try{
-   const hit=await timed(store.match(key),1800);
-   if(hit){
-    const b=await timed(hit.arrayBuffer(),2000);
-    if(await valid(b,p)){buffers[i]=b;counts[i]=b.byteLength;return}
-   }
-  }catch{}
-  let via=alternate;
-  for(let attempt=0;attempt<3;attempt++){
-   const ctrl=new AbortController(),began=Date.now();
-   let idle;
-   function arm(){clearTimeout(idle);idle=setTimeout(()=>ctrl.abort(),attempt===2?15000:7500)}
-   arm();
-   try{
-    const res=await fetch(via?cdn+file:key,{signal:ctrl.signal,credentials:'omit',cache:attempt?'reload':'default'});
-    if(!res.ok)throw Error('HTTP '+res.status);
-    const reader=res.body.getReader(),b=new Uint8Array(p[1]);
-    let pos=0;
-    while(true){
-     const {done,value}=await reader.read();
-     if(done)break;
-     b.set(value,pos);pos+=value.length;counts[i]=pos;arm();
-     if(!via&&!slow&&Date.now()-began>6500&&pos<300000){
-      alternate=slow=true;
-      installMessage('当前线路较慢，后续资源改用备用线路…');
-     }
-    }
-    clearTimeout(idle);
-    if(!await valid(b,p))throw Error('checksum');
-    buffers[i]=b.buffer;
-    if(store)try{await timed(store.put(key,new Response(b)),2500)}catch{saved=false}
-    return;
-   }catch(e){
-    ctrl.abort();counts[i]=0;
-    if(!navigator.onLine||attempt===2)throw e;
-    via=!via;alternate=via;
-    installMessage('网络不稳定，正在切换线路重试…');
-   }finally{clearTimeout(idle)}
-  }
- }
- async function worker(){
-  while(!failed&&next<parts.length){
-   try{await get(next++)}catch{failed=true}
-  }
- }
- try{paint();await Promise.all([worker(),worker(),worker(),worker()])}finally{clearInterval(clock)}
- if(failed)throw Error('network');
- paint();
- installMessage('资源已就绪');
- shell.then(ok=>{if(ok&&saved&&store)installMessage('离线资源已就绪 · 可添加到主屏幕')});
-}
-async function makeURL(kind,type){
- let blob=new Blob(buffers.filter((_,i)=>parts[i][0]===kind),{type});
- if(kind>=2)blob=new Blob([await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()],{type});
- return URL.createObjectURL(blob);
-}
-function fail(e){
- console.error(e);
- statusLine.textContent=e.message==='compat'?'请更新 Safari 或 Chrome，需支持 WebGL 2 和 gzip 解压。':boot?'启动失败，请关闭其他标签页后重新加载。':'下载中断，请检查网络后继续。';
- installMessage(embedded?'点右上角「…」，在系统浏览器中打开。':'已完成的资源块可复用。');
- go.disabled=false;starting=false;
- go.textContent=boot?'重新加载':'继续下载';
- if(boot)go.onclick=()=>location.reload();
-}
-go.onclick=async()=>{
- if(starting)return;starting=true;go.disabled=true;go.textContent='正在载入…';size();
- try{
- if(!window.DecompressionStream||!canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})){boot=true;throw Error('compat')}
- installMessage('下载期间请保持页面打开');
- await download();
- boot=true;
- watch=setTimeout(()=>fail(Error('startup timeout')),60000);
- statusLine.textContent='正在解压病区…';
- const loader=await makeURL(0,'text/javascript');
- await timed(new Promise((resolve,reject)=>{
-  const tag=document.createElement('script');
-  tag.onload=resolve;tag.onerror=reject;tag.src=loader;document.head.append(tag);
- }),8000);
- const framework=await makeURL(1,'text/javascript');
- const data=await makeURL(2,'application/octet-stream');
- const code=await makeURL(3,'application/wasm');
- buffers.length=0;
- statusLine.textContent='正在启动引擎…';
-
- player=await createUnityInstance(canvas,{dataUrl:data,frameworkUrl:framework,codeUrl:code,streamingAssetsUrl:'StreamingAssets',companyName:'FinalExam',productName:'B02',productVersion:'0.3',matchWebGLToCanvasSize:false,webglContextAttributes:{alpha:false,antialias:false,preserveDrawingBuffer:false}},p=>{
- bar.style.width=(85+p*15)+'%';statusLine.textContent=p<.9?'正在加载病区  '+Math.round(85+p*15)+'%':'正在初始化光照与音效…'
- });
- clearTimeout(watch);size();cover.hidden=true;canvas.focus();window.gameReady=true;
- }catch(e){clearTimeout(watch);fail(e)}
-}
-</script></html>
-
-
-
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070d0f"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>午夜医院 · 终焉考场</title><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="午夜医院">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}html,body{margin:0;height:100%;width:100%;overflow:hidden;overscroll-behavior:none;background:#04090a;color:#e6e9dc;font:15px system-ui,sans-serif}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
+canvas,#pad,#cover,#turn{position:absolute;inset:0;width:100%;height:100%;border:0;outline:none}
+#pad{z-index:2}#cover{z-index:4;background:linear-gradient(90deg,#03090bf7 0%,#061114ce 39%,#09101322 85%),url(ward.png) 40% center/cover;display:flex;align-items:center;padding:5% 8%}
+#cover:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 3px,#03131633 4px)}
+section{position:relative;z-index:1}small{color:#9dd4c5;letter-spacing:.23em;font-weight:600;font-size:clamp(12px,2.9vh,18px)}
+h1{font-size:clamp(36px,12vh,88px);margin:2.5vh 0 3vh;letter-spacing:.08em;line-height:1.16;font-family:serif}
+p{color:#b6c8c5;line-height:1.7;font-size:clamp(13px,3.6vh,19px);margin:2vh 0}
+button{min-width:225px;min-height:49px;background:#ffc478;color:#131614;border:0;font-size:17px;font-weight:700;letter-spacing:.1em;padding:13px 28px;margin-top:2vh}
+#status{max-width:70vw;font-size:clamp(12px,3.1vh,16px);color:#ddd9c8}#bar{height:4px;background:#90dcca;width:0%;transition:width .3s}
+#turn{z-index:6;display:none;background:#071114;text-align:center;place-content:center}#turn b{font-size:26px}#turn i{display:block;border:2px solid #ffc478;border-radius:9px;margin:0 auto 32px;width:100px;height:54px;transform:rotate(-14deg)}
+@media (orientation:portrait){#turn{display:grid}}[hidden]{display:none!important}
+#install{color:#9dd4c5;font-size:clamp(12px,3vh,16px);margin:0}
+#turn p{max-width:82vw}#turn{justify-items:center}#turn .guide{color:#fbc784}
+@media(max-height:370px){h1{font-size:30px;margin:5px 0}p{margin:5px 0;line-height:1.4}button{margin-top:4px;min-height:40px;padding:9px 22px}}
+</style>
+<main><canvas id="unity" width="960" height="540" tabindex="-1"></canvas><div id="pad"></div>
+<div id="cover"><section><small>终焉考场　/　B02 隔离区　·　C03 地下泵房</small><h1>午夜医院</h1>
+<p>左侧拖动移动，推满奔跑。右侧滑动转向。<br>查清入院记录，穿过隔离门后无法返回。</p>
+<button id="go">进入病区</button><div id="bar"></div>
+<p id="status">建议佩戴耳机，先调低音量。含追逐与惊吓。</p><p id="install">首次进入约 10.7 MB · 支持断点续传</p></section></div>
+<div id="turn"><i></i><b>请横屏游玩</b><p>关闭屏幕方向锁定，横向握持手机</p><p class="guide">iPhone 用户可在 Safari 轻点「分享」，<br>选择「添加到主屏幕」。</p><p id="ready"></p></div></main>
 
+<script>
+const canvas=document.querySelector('canvas'),pad=document.querySelector('#pad'),go=document.querySelector('#go'),statusLine=document.querySelector('#status'),cover=document.querySelector('#cover'),bar=document.querySelector('#bar');
+let player,starting=false;
+try{
+ if(localStorage.getItem('midnight-pump')==='1'){
+  document.querySelector('small').textContent='终焉考场　/　C03 地下泵房';
+  document.querySelector('section p').innerHTML='隔离门已经反锁。找到值班台的工单。<br>平衡水压，按顺序关阀，逃到货梯。';
+  go.textContent='继续地下泵房';
+ }
+}catch{}
+const embedded=/MicroMessenger|QQ\/|Weibo|; wv\)/i.test(navigator.userAgent);
+if(embedded){
+ const tip='如无法启动，点右上角「…」，选择在浏览器中打开。';
+ document.querySelector('#turn .guide').textContent=tip;
+ statusLine.textContent=tip;
+}
+function installMessage(m){document.querySelector('#install').textContent=m;document.querySelector('#ready').textContent=m}
+const shell=(async()=>{
+ try{
+  await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+  await navigator.serviceWorker.ready;
+  return !!(await caches.match(new URL('index.html?v=7',location.href)));
+ }catch{return false}
+})();
+function size(){
+ let r=pad.getBoundingClientRect();if(!r.width||r.width<r.height)return;
+ const scale=Math.min(devicePixelRatio,1280/r.width,720/r.height);
+ canvas.width=Math.round(scale*r.width);canvas.height=Math.round(scale*r.height);
+}
+function send(s){if(player)player.SendMessage('Midnight','TouchEvent',s)}
+function touch(t,e){
+ e.preventDefault();let r=pad.getBoundingClientRect();
+ if(t==='down')pad.setPointerCapture(e.pointerId);
+ send([t,e.pointerId,Math.round(1280*(e.clientX-r.left)/r.width),Math.round(720*(e.clientY-r.top)/r.height)].join(','));
+}
+pad.onpointerdown=e=>touch('down',e);pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))touch('move',e)};
+pad.onpointerup=pad.onpointercancel=e=>touch('up',e);
+window.oncontextmenu=e=>e.preventDefault();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)send('pause')});
+window.addEventListener('resize',()=>{if(innerHeight>innerWidth)send('pause');size()});
+const parts=[[0, 18903, "067bba26f659bb455d425a70e4af9ee75f82e6528737e6fc6eaf33a1b49769a0"], [1, 438243, "bc14610870b650268c3e9e48bbcb9124a5fc70407201ab0646fd86412e610cc5"], [2, 786432, "bf09e7d0796ff299f78c03e09f05be2509e029062471cb61ff611cba07df0292"], [2, 786432, "32a648cf7dd3a3b741b7882ebac094ed50f960dea789a1955c3ff62658b25988"], [2, 600950, "ffdbb39879bdd714c9e754037fb25bd72eddddb1438146001a9fbd56b3284a46"], [3, 786432, "f4654d2a1b8400b45ea22cac420dc5e784e7a2239340a19839220c3b6ad573ca"], [3, 786432, "6f9b800ed362ba26a012716e0bd4bf7ac2bc52ea904a372e9aaf2ff181cb473f"], [3, 786432, "a5718cdf3eab30899816c7174a2b24ce33d717bbdebd71821a2e6f45f8259dc3"], [3, 786432, "86110ab0dd548c2403dbf5ef97055aef03a4bb9378d24bec9a93eaf49d5624de"], [3, 786432, "17e066a188a4626c67484a6aedf71eff4397c903a1d3b74d9595340c856d5294"], [3, 786432, "29667f52b9894ce804892b7ab0a821bcd9dcbccad56e5f50dd8485143c75f39e"], [3, 786432, "120c34a17d8dbaea7b8ce8c326b25b3d3033dbbd3da628b6d5e4f4986d2322de"], [3, 786432, "79b295b3f0a2e5c99f39f88b375b23605d512ae772711fe860a286b4ef7c40dd"], [3, 786432, "20f90747243bb0b97f9bc1fb7534145cb9c7ddc6c7e03e0ce49c5251db5ae06c"], [3, 786432, "066baee159cfb65df2aa376c0b5ccebae9b3b36e779bc0a406275e6903d78c4e"], [3, 202140, "3cc608efdc216bdfa972a3c2aae534518f70702e69f6e98edd01504a6794224b"]];
+const cdn='https://cdn.jsdelivr.net/gh/lgh66666/midnight-ward-b02@e8bb860bad3b569f8ce6b33b33e4edee7d5b1a23/';
+const buffers=[],counts=parts.map(()=>0),total=parts.reduce((a,p)=>a+p[1],0);
+let alternate=false,saved=true,boot=false,watch;
+function timed(p,ms){
+ let timer;
+ return Promise.race([p,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('timeout')),ms))]).finally(()=>clearTimeout(timer));
+}
+async function valid(b,p){
+ if(b.byteLength!==p[1])return false;
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',b));
+ return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')===p[2];
+}
+async function download(){
+ const store=await timed(Promise.resolve().then(()=>caches.open('ward-parts-v1')),2000).catch(()=>null);
+ let next=0,failed=false,slow=false;
+ const start=Date.now();
+ function paint(){
+  const n=counts.reduce((a,b)=>a+b,0);
+  bar.style.width=85*n/total+'%';
+  statusLine.textContent='载入资源  '+(n/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB · '+Math.floor((Date.now()-start)/1000)+' 秒';
+ }
+ const clock=setInterval(paint,300);
+ async function get(i){
+  const p=parts[i],file='Build/parts/'+p[2].slice(0,16)+'.bin',key=new URL(file,location.href).href;
+  if(buffers[i])return;
+  if(store)try{
+   const hit=await timed(store.match(key),1800);
+   if(hit){
+    const b=await timed(hit.arrayBuffer(),2000);
+    if(await valid(b,p)){buffers[i]=b;counts[i]=b.byteLength;return}
+   }
+  }catch{}
+  let via=alternate;
+  for(let attempt=0;attempt<3;attempt++){
+   const ctrl=new AbortController(),began=Date.now();
+   let idle;
+   function arm(){clearTimeout(idle);idle=setTimeout(()=>ctrl.abort(),attempt===2?15000:7500)}
+   arm();
+   try{
+    const res=await fetch(via?cdn+file:key,{signal:ctrl.signal,credentials:'omit',cache:attempt?'reload':'default'});
+    if(!res.ok)throw Error('HTTP '+res.status);
+    const reader=res.body.getReader(),b=new Uint8Array(p[1]);
+    let pos=0;
+    while(true){
+     const {done,value}=await reader.read();
+     if(done)break;
+     b.set(value,pos);pos+=value.length;counts[i]=pos;arm();
+     if(!via&&!slow&&Date.now()-began>6500&&pos<300000){
+      alternate=slow=true;
+      installMessage('当前线路较慢，后续资源改用备用线路…');
+     }
+    }
+    clearTimeout(idle);
+    if(!await valid(b,p))throw Error('checksum');
+    buffers[i]=b.buffer;
+    if(store)try{await timed(store.put(key,new Response(b)),2500)}catch{saved=false}
+    return;
+   }catch(e){
+    ctrl.abort();counts[i]=0;
+    if(!navigator.onLine||attempt===2)throw e;
+    via=!via;alternate=via;
+    installMessage('网络不稳定，正在切换线路重试…');
+   }finally{clearTimeout(idle)}
+  }
+ }
+ async function worker(){
+  while(!failed&&next<parts.length){
+   try{await get(next++)}catch{failed=true}
+  }
+ }
+ try{paint();await Promise.all([worker(),worker(),worker(),worker()])}finally{clearInterval(clock)}
+ if(failed)throw Error('network');
+ paint();
+ installMessage('资源已就绪');
+ shell.then(ok=>{if(ok&&saved&&store)installMessage('离线资源已就绪 · 可添加到主屏幕')});
+}
+async function makeURL(kind,type){
+ let blob=new Blob(buffers.filter((_,i)=>parts[i][0]===kind),{type});
+ if(kind>=2)blob=new Blob([await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()],{type});
+ return URL.createObjectURL(blob);
+}
+function fail(e){
+ console.error(e);
+ statusLine.textContent=e.message==='compat'?'请更新 Safari 或 Chrome，需支持 WebGL 2 和 gzip 解压。':boot?'启动失败，请关闭其他标签页后重新加载。':'下载中断，请检查网络后继续。';
+ installMessage(embedded?'点右上角「…」，在系统浏览器中打开。':'已完成的资源块可复用。');
+ go.disabled=false;starting=false;
+ go.textContent=boot?'重新加载':'继续下载';
+ if(boot)go.onclick=()=>location.reload();
+}
+go.onclick=async()=>{
+ if(starting)return;starting=true;go.disabled=true;go.textContent='正在载入…';size();
+ try{
+ if(!window.DecompressionStream||!canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})){boot=true;throw Error('compat')}
+ installMessage('下载期间请保持页面打开');
+ await download();
+ boot=true;
+ watch=setTimeout(()=>fail(Error('startup timeout')),60000);
+ statusLine.textContent='正在解压病区…';
+ const loader=await makeURL(0,'text/javascript');
+ await timed(new Promise((resolve,reject)=>{
+  const tag=document.createElement('script');
+  tag.onload=resolve;tag.onerror=reject;tag.src=loader;document.head.append(tag);
+ }),8000);
+ const framework=await makeURL(1,'text/javascript');
+ const data=await makeURL(2,'application/octet-stream');
+ const code=await makeURL(3,'application/wasm');
+ buffers.length=0;
+ statusLine.textContent='正在启动引擎…';
+
+ player=await createUnityInstance(canvas,{dataUrl:data,frameworkUrl:framework,codeUrl:code,streamingAssetsUrl:'StreamingAssets',companyName:'FinalExam',productName:'B02',productVersion:'0.5',matchWebGLToCanvasSize:false,webglContextAttributes:{alpha:false,antialias:false,preserveDrawingBuffer:false}},p=>{
+ bar.style.width=(85+p*15)+'%';statusLine.textContent=p<.9?'正在加载病区  '+Math.round(85+p*15)+'%':'正在初始化光照与音效…'
+ });
+ clearTimeout(watch);size();cover.hidden=true;canvas.focus();window.gameReady=true;
+ }catch(e){clearTimeout(watch);fail(e)}
+}
+</script></html>
+
+
+
+
