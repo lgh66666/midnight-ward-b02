@@ -20,7 +20,7 @@ button{min-width:225px;min-height:49px;background:#ffc478;color:#131614;border:0
 @media(max-height:370px){h1{font-size:30px;margin:5px 0}p{margin:5px 0;line-height:1.4}button{margin-top:4px;min-height:40px;padding:9px 22px}}
 </style>
 <main><canvas id="unity" width="960" height="540" tabindex="-1"></canvas><div id="pad"></div>
-<div id="cover"><section><small>终焉考场　/　B02 隔离区　·　C03 地下泵房</small><h1>午夜医院</h1>
+<div id="cover"><section><small>终焉考场　/　B02 隔离区　·　C03 沉没渡口</small><h1>午夜医院</h1>
 <p>左侧拖动移动，推满奔跑。右侧滑动转向。<br>查清入院记录，穿过隔离门后无法返回。</p>
 <button id="go">进入病区</button><div id="bar"></div>
 <p id="status">建议佩戴耳机，先调低音量。含追逐与惊吓。</p><p id="install">首次进入约 11.2 MB · 支持断点续传</p></section></div>
@@ -31,9 +31,9 @@ const canvas=document.querySelector('canvas'),pad=document.querySelector('#pad')
 let player,starting=false;
 try{
  if(localStorage.getItem('midnight-pump')==='1'){
-  document.querySelector('small').textContent='终焉考场　/　C03 地下泵房';
-  document.querySelector('section p').innerHTML='隔离门已经反锁。找到值班台的工单。<br>平衡水压，按顺序关阀，逃到货梯。';
-  go.textContent='继续地下泵房';
+  document.querySelector('small').textContent='终焉考场　/　C03 沉没渡口';
+  document.querySelector('section p').innerHTML='水面上方响起了电话铃。<br>发出船灯信号，决定谁能登上末班船。';
+  go.textContent='继续沉没渡口';
  }
 }catch{}
 const embedded=/MicroMessenger|QQ\/|Weibo|; wv\)/i.test(navigator.userAgent);
@@ -47,7 +47,7 @@ const shell=(async()=>{
  try{
   await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   await navigator.serviceWorker.ready;
-  return !!(await caches.match(new URL('index.html?v=8',location.href)));
+  return !!(await caches.match(new URL('index.html?v=9',location.href)));
  }catch{return false}
 })();
 function size(){
@@ -66,8 +66,8 @@ pad.onpointerup=pad.onpointercancel=e=>touch('up',e);
 window.oncontextmenu=e=>e.preventDefault();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)send('pause')});
 window.addEventListener('resize',()=>{if(innerHeight>innerWidth)send('pause');size()});
-const parts=[[0, 18903, "9dc00011892131108f3601c42194aafdff1830d8bddca2c09972dd0db5963e24"], [1, 438243, "b31c232f474c236be853b6002cfa3395a033dc9face9f33151c2fa92682ba08e"], [2, 786432, "1bf6aba6ac9be531b426d782b979c00e591ea102844a6d21ed916207e1c162d4"], [2, 786432, "6eacf777d3a500dc795ddefaaefd645508c7c17b258af4b0c4a5aae86f6600a8"], [2, 786432, "854d411772449549b134dc82899482e36a598218c38be619ba332ea21d89f534"], [2, 288251, "db5c3cb6e3c34bbd9f747994ef7f3283ae19a14340dfdb8eb20a29a93558b6ab"], [3, 786432, "1c5e5d4036530886150798692ef4b46abadc78b478c9e708996a07b80b791e45"], [3, 786432, "ea37dd5d939cb050133a84f2c4e00617fa9199458fcdbb96c3431166e38e4c9c"], [3, 786432, "c1276e105934d683094df32692d8d5ed5048c26f6b82a9e852c2d163120181ba"], [3, 786432, "85e76ff5177ebf348a861555796d4d548a45779e994a6d0bfac31d25681e28b2"], [3, 786432, "af1d014c0cf2dc703602db8f05b76e8aa5aee2939734284c90013d26b5f4b364"], [3, 786432, "8586a0e60179ef062b665d595723358049e30335d68f153c4a40db48073594c6"], [3, 786432, "00b1e14813e2ca728b58fe2934fbe121325e18bf3e6535696f79ae397b2d5a2d"], [3, 786432, "e54f127ff28249a5be9b4e5a097caa172ed2854915e4beae8c5368655f68a0aa"], [3, 786432, "da179163b28e30b4f349930c538d29930f6294437d1aa02b36ac8a49e91896fe"], [3, 786432, "09fe1d9301085cd0c8d97520c01b37161ddd90a3cdb53f752f46065e9c1bee5d"], [3, 204577, "5f89e6fc1302a35ee8f001aabe1bd7bb4c1f94709ddc678a0bfb5536ff3f223e"]];
-const cdn='https://cdn.jsdelivr.net/gh/lgh66666/midnight-ward-b02@2b9c2e72280914fbe22a53996c17ef257844ff3b/';
+const parts=[[0, 18903, "74a563087c2f616cd5d67ccb199ef2c2bd9862730e4b383b4fca3747f4efa649"], [1, 438243, "24454a6826a57f574c16894a0803ef58f4042a7bb277ba525e90aaa661e816fe"], [2, 786432, "12bcd879cc2970011318c72e10b026ea575bc23a17b8cc58f791d59ef3d24d1a"], [2, 786432, "c99f4af25d6e64c5e17de071ba72bc7167d6f49d0223cfb9681ab718b896f1f0"], [2, 786432, "4157263ced63b1994a21c3478c33a41b72ab5a6bb51c7a7af79094547680a165"], [2, 303801, "918e396b88828fa7daae514eb4a92c90ae3c3698cbf7f26f1deb1a8058faa58d"], [3, 786432, "e38e7602198cdbc40d8a42bfd27218f855b14c9bc27d86e95899d6da59311caf"], [3, 786432, "0b6e76eb9a9f5c428f85aec9f1f1eeb5f21b1e0d8f87bb869bb1d4c29cc61ce0"], [3, 786432, "6736afc953d252592aa6b2d75905e1c7c82635fafff586eed948c8356e06f289"], [3, 786432, "e38c8d2130d49c4b231396f267b02ee771bf2baadbceb97987d0bb17769572b9"], [3, 786432, "b38a8a7d2eb26ac20a13e548bdef7fa02641424617295334592d0ed92777ff25"], [3, 786432, "48c3cc2d11593abe8d0531cf4f26584ead1562fdec251056181dc70614a16689"], [3, 786432, "ff1719b02c6b72bc0d6ed0b0639c01da68b75b641cd9ce37ca48fce3e6541ce5"], [3, 786432, "9800e5d3d14a7abec56809f87d8ac87e891c9e784970578023319eba66780946"], [3, 786432, "9e8242059baffa57442a8c59a7b46bc199a7dd09a61811c036c576481ed6c731"], [3, 786432, "4e5ed8006527ba6ff83eb971dfc1768ac94ad8727e8a2e71dd4d09381f9716c5"], [3, 207855, "5812094986054bc4e471c83f8ae33d45b8bb416561c9eecc6f605325874342d2"]];
+const cdn='https://cdn.jsdelivr.net/gh/lgh66666/midnight-ward-b02@d8749b9389c988e4518bd22a052cbb134eca4cfe/';
 const buffers=[],counts=parts.map(()=>0),total=parts.reduce((a,p)=>a+p[1],0);
 let alternate=false,saved=true,boot=false,watch;
 function timed(p,ms){
@@ -176,7 +176,7 @@ go.onclick=async()=>{
  buffers.length=0;
  statusLine.textContent='正在启动引擎…';
 
- player=await createUnityInstance(canvas,{dataUrl:data,frameworkUrl:framework,codeUrl:code,streamingAssetsUrl:'StreamingAssets',companyName:'FinalExam',productName:'B02',productVersion:'0.6',matchWebGLToCanvasSize:false,webglContextAttributes:{alpha:false,antialias:false,preserveDrawingBuffer:false}},p=>{
+ player=await createUnityInstance(canvas,{dataUrl:data,frameworkUrl:framework,codeUrl:code,streamingAssetsUrl:'StreamingAssets',companyName:'FinalExam',productName:'B02',productVersion:'0.7',matchWebGLToCanvasSize:false,webglContextAttributes:{alpha:false,antialias:false,preserveDrawingBuffer:false}},p=>{
  bar.style.width=(85+p*15)+'%';statusLine.textContent=p<.9?'正在加载病区  '+Math.round(85+p*15)+'%':'正在初始化光照与音效…'
  });
  clearTimeout(watch);size();cover.hidden=true;canvas.focus();window.gameReady=true;

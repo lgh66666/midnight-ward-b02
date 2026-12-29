@@ -1,5 +1,5 @@
-const shell='midnight-b02-v8',base=self.registration.scope;
-const home=new URL('index.html?v=8',base).href;
+const shell='midnight-b02-v9',base=self.registration.scope;
+const home=new URL('index.html?v=9',base).href;
 const assets=['ward.png','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(x=>new URL(x,base).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(shell);
@@ -8,7 +8,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim();
- await caches.delete('midnight-b02-v7');
+ await caches.delete('midnight-b02-v8');
 })()));
 self.addEventListener('fetch',e=>{
  const r=e.request,u=new URL(r.url);
@@ -17,7 +17,7 @@ self.addEventListener('fetch',e=>{
  if(u.href===base||u.href===new URL('index.html',base).href){
   e.respondWith((async()=>{
    const c=await caches.open(shell),hit=await c.match(home);
-   if(hit && (!new URL(r.url).search || r.url.endsWith('?v=8')))return hit;
+   if(hit && (!new URL(r.url).search || r.url.endsWith('?v=9')))return hit;
    try{return await fetch(r)}catch{return hit||Response.error()}
   })());
  }else if(assets.includes(r.url)){
