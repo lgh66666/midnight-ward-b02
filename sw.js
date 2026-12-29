@@ -1,22 +1,32 @@
-const name='midnight-b02-v4';
-const files=['./index.html','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest','./ward.png','./Build/MobileWeb.loader.js','./Build/MobileWeb.framework.js','./Build/ward.bin','./Build/engine.bin'];
-const base=self.registration.scope;
-const known=new Set(files.map(f=>new URL(f,base).href));
-self.addEventListener('install',event=>event.waitUntil((async()=>{
- const store=await caches.open(name);
- await store.addAll(files.map(f=>new Request(new URL(f,base),{cache:'reload'})));
+const shell='midnight-b02-v6',base=self.registration.scope;
+const home=new URL('index.html?v=6',base).href;
+const assets=['ward.png','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(x=>new URL(x,base).href);
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(shell);
+ await c.add(home);
  await self.skipWaiting();
 })()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const k of await caches.keys())if(k.startsWith('midnight-b02-')&&k!==name)await caches.delete(k);
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim();
+ await caches.delete('midnight-b02-v4');
 })()));
-self.addEventListener('fetch',event=>{
- if(event.request.method!=='GET')return;
- let key=event.request.url;
- if(key===base)key=new URL('./index.html',base).href;
- if(!known.has(key))return;
- event.respondWith(caches.open(name).then(async c=>(await c.match(key))||fetch(event.request)));
+self.addEventListener('fetch',e=>{
+ const r=e.request,u=new URL(r.url);
+ if(r.method!=='GET')return;
+ u.search='';
+ if(u.href===base||u.href===new URL('index.html',base).href){
+  e.respondWith((async()=>{
+   const c=await caches.open(shell),hit=await c.match(home);
+   if(hit && (!new URL(r.url).search || r.url.endsWith('?v=6')))return hit;
+   try{return await fetch(r)}catch{return hit||Response.error()}
+  })());
+ }else if(assets.includes(r.url)){
+  e.respondWith((async()=>{
+   const c=await caches.open(shell),hit=await c.match(r);
+   if(hit)return hit;
+   const res=await fetch(r);
+   if(res.ok)await c.put(r,res.clone()).catch(()=>{});
+   return res;
+  })());
+ }
 });
-
-
