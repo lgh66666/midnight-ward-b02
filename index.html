@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070d0f"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>午夜医院 · 终焉考场</title><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="午夜医院">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}html,body{margin:0;height:100%;width:100%;overflow:hidden;overscroll-behavior:none;background:#04090a;color:#e6e9dc;font:15px system-ui,sans-serif}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
+canvas,#pad,#cover,#turn{position:absolute;inset:0;width:100%;height:100%;border:0;outline:none}
+#pad{z-index:2}#cover{z-index:4;background:linear-gradient(90deg,#03090bf7 0%,#061114ce 39%,#09101322 85%),url(ward.png) 40% center/cover;display:flex;align-items:center;padding:5% 8%}
+#cover:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 3px,#03131633 4px)}
+section{position:relative;z-index:1}small{color:#9dd4c5;letter-spacing:.23em;font-weight:600;font-size:clamp(12px,2.9vh,18px)}
+h1{font-size:clamp(36px,12vh,88px);margin:2.5vh 0 3vh;letter-spacing:.08em;line-height:1.16;font-family:serif}
+p{color:#b6c8c5;line-height:1.7;font-size:clamp(13px,3.6vh,19px);margin:2vh 0}
+button{min-width:225px;min-height:49px;background:#ffc478;color:#131614;border:0;font-size:17px;font-weight:700;letter-spacing:.1em;padding:13px 28px;margin-top:2vh}
+#status{max-width:70vw;font-size:clamp(12px,3.1vh,16px);color:#ddd9c8}#bar{height:4px;background:#90dcca;width:0%;transition:width .3s}
+#turn{z-index:6;display:none;background:#071114;text-align:center;place-content:center}#turn b{font-size:26px}#turn i{display:block;border:2px solid #ffc478;border-radius:9px;margin:0 auto 32px;width:100px;height:54px;transform:rotate(-14deg)}
+@media (orientation:portrait){#turn{display:grid}}[hidden]{display:none!important}
+#install{color:#9dd4c5;font-size:clamp(12px,3vh,16px);margin:0}
+#turn p{max-width:82vw}#turn{justify-items:center}#turn .guide{color:#fbc784}
+</style>
+<main><canvas id="unity" width="960" height="540" tabindex="-1"></canvas><div id="pad"></div>
+<div id="cover"><section><small>终焉考场　/　隔离区 B02</small><h1>午夜医院</h1>
+<p>左侧拖动移动，推满奔跑。右侧滑动转向。<br>找到保险丝，查清入院记录，逃出隔离门。</p>
+<button id="go">进入病区</button><div id="bar"></div>
+<p id="status">建议佩戴耳机，先调低音量。含追逐与惊吓。</p><p id="install">正在准备离线资源…</p></section></div>
+<div id="turn"><i></i><b>请横屏游玩</b><p>关闭屏幕方向锁定，横向握持手机</p><p class="guide">iPhone 用户可在 Safari 轻点「分享」，<br>选择「添加到主屏幕」。</p><p id="ready"></p></div></main>
+<script src="Build/MobileWeb.loader.js"></script>
+<script>
+const canvas=document.querySelector('canvas'),pad=document.querySelector('#pad'),go=document.querySelector('#go'),statusLine=document.querySelector('#status'),cover=document.querySelector('#cover'),bar=document.querySelector('#bar');
+let player,starting=false;
+const embedded=/MicroMessenger|QQ\/|Weibo|; wv\)/i.test(navigator.userAgent);
+if(embedded){
+ const tip='如无法启动，点右上角「…」，选择在浏览器中打开。';
+ document.querySelector('#turn .guide').textContent=tip;
+ statusLine.textContent=tip;
+}
+function installMessage(m){document.querySelector('#install').textContent=m;document.querySelector('#ready').textContent=m}
+async function install(){
+ try{
+  if(!navigator.serviceWorker || !isSecureContext)throw Error('HTTPS required');
+  await navigator.serviceWorker.register('./sw.js');
+  await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,90000))]);
+  installMessage((navigator.standalone||matchMedia('(display-mode: standalone)').matches)?'已就绪，可离线游玩':'离线资源已就绪 · 可添加到主屏幕');
+ }catch(e){installMessage('当前为在线模式，离线缓存未完成。')}
+}
+install();
+function size(){
+ let r=pad.getBoundingClientRect();if(!r.width||r.width<r.height)return;
+ const scale=Math.min(devicePixelRatio,1280/r.width,720/r.height);
+ canvas.width=Math.round(scale*r.width);canvas.height=Math.round(scale*r.height);
+}
+function send(s){if(player)player.SendMessage('Midnight','TouchEvent',s)}
+function touch(t,e){
+ e.preventDefault();let r=pad.getBoundingClientRect();
+ if(t==='down')pad.setPointerCapture(e.pointerId);
+ send([t,e.pointerId,Math.round(1280*(e.clientX-r.left)/r.width),Math.round(720*(e.clientY-r.top)/r.height)].join(','));
+}
+pad.onpointerdown=e=>touch('down',e);pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))touch('move',e)};
+pad.onpointerup=pad.onpointercancel=e=>touch('up',e);
+window.oncontextmenu=e=>e.preventDefault();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)send('pause')});
+window.addEventListener('resize',()=>{if(innerHeight>innerWidth)send('pause');size()});
+function fail(e){console.error(e);statusLine.textContent=embedded?'请点右上角「…」，在 Safari 或 Chrome 中打开。':e.message==='WebGL2'||!window.DecompressionStream?'请使用支持 WebGL 2 的新版 Safari 或 Chrome。':'资源加载失败，请检查网络后重试。';go.textContent='重新加载';go.disabled=false;go.onclick=()=>location.reload()}
+go.onclick=async()=>{
+ if(starting)return;starting=true;go.disabled=true;go.textContent='正在载入…';size();
+ try{
+ if(!canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false}))throw Error('WebGL2');
+ if(!window.createUnityInstance)throw Error('loader');
+ statusLine.textContent='正在加载病区…';
+ async function loadPart(file,type){
+   const res=await fetch(file); if(!res.ok)throw Error(file);
+   const stream=res.body.pipeThrough(new DecompressionStream('gzip'));
+   return URL.createObjectURL(new Blob([await new Response(stream).arrayBuffer()],{type}));
+ }
+ const [code,data]=await Promise.all([loadPart("Build/engine.bin","application/wasm"),loadPart("Build/ward.bin","application/octet-stream")]);
+ player=await createUnityInstance(canvas,{dataUrl:data,frameworkUrl:'Build/MobileWeb.framework.js',codeUrl:code,streamingAssetsUrl:'StreamingAssets',companyName:'FinalExam',productName:'B02',productVersion:'0.3',matchWebGLToCanvasSize:false,webglContextAttributes:{alpha:false,antialias:false,preserveDrawingBuffer:false}},p=>{
+ bar.style.width=(p*100)+'%';statusLine.textContent=p<.9?'正在加载病区  '+Math.round(p*100)+'%':'正在初始化光照与音效…'
+ });
+ size();cover.hidden=true;canvas.focus();window.gameReady=true;
+ }catch(e){fail(e)}
+}
+</script></html>
+
+
+
+
