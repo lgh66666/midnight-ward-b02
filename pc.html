@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070d0f"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>午夜医院 · 电脑网页版</title><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="午夜医院">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}html,body{margin:0;height:100%;width:100%;overflow:hidden;overscroll-behavior:none;background:#04090a;color:#e6e9dc;font:15px system-ui,sans-serif}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
+canvas,#pad,#cover,#turn{position:absolute;inset:0;width:100%;height:100%;border:0;outline:none}
+#pad{z-index:2}#cover{z-index:4;background:linear-gradient(90deg,#03090bf7 0%,#061114ce 39%,#09101322 85%),url(ward.png) 40% center/cover;display:flex;align-items:center;padding:5% 8%}
+#cover:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 3px,#03131633 4px)}
+section{position:relative;z-index:1}small{color:#9dd4c5;letter-spacing:.23em;font-weight:600;font-size:clamp(12px,2.9vh,18px)}
+h1{font-size:clamp(36px,12vh,88px);margin:2.5vh 0 3vh;letter-spacing:.08em;line-height:1.16;font-family:serif}
+p{color:#b6c8c5;line-height:1.7;font-size:clamp(13px,3.6vh,19px);margin:2vh 0}
+button{min-width:225px;min-height:49px;background:#ffc478;color:#131614;border:0;font-size:17px;font-weight:700;letter-spacing:.1em;padding:13px 28px;margin-top:2vh}
+#status{max-width:70vw;font-size:clamp(12px,3.1vh,16px);color:#ddd9c8}#bar{height:4px;background:#90dcca;width:0%;transition:width .3s}
+#turn{z-index:6;display:none;background:#071114;text-align:center;place-content:center}#turn b{font-size:26px}#turn i{display:block;border:2px solid #ffc478;border-radius:9px;margin:0 auto 32px;width:100px;height:54px;transform:rotate(-14deg)}
+@media (orientation:portrait){#turn{display:grid}}[hidden]{display:none!important}
+#install{color:#9dd4c5;font-size:clamp(12px,3vh,16px);margin:0}
+#turn p{max-width:82vw}#turn{justify-items:center}#turn .guide{color:#fbc784}
+@media(max-height:370px){h1{font-size:30px;margin:5px 0}p{margin:5px 0;line-height:1.4}button{margin-top:4px;min-height:40px;padding:9px 22px}}
+</style>
+<main><canvas id="unity" width="960" height="540" tabindex="-1"></canvas><div id="pad"></div>
+<div id="cover"><section><small>终焉考场　/　B02 隔离区　·　C03 沉没渡口</small><h1>午夜医院</h1>
+<p>WASD 移动　Shift 奔跑　E 互动　Tab 地图<br>方向键或右侧按住鼠标拖动转向，点击面板解谜。</p>
+<button id="go">进入病区</button><div id="bar"></div>
+<p id="status">F 手电　N 夜视　Esc 暂停　含惊吓，请调低音量。</p><p id="install">首次进入约 11.2 MB · 支持断点续传</p></section></div>
+<div id="turn"><i></i><b>请将浏览器窗口拉宽</b><p>建议最大化窗口，按 F11 全屏</p><p class="guide"></p><p id="ready"></p></div></main>
+
+<script>
+const canvas=document.querySelector('canvas'),pad=document.querySelector('#pad'),go=document.querySelector('#go'),statusLine=document.querySelector('#status'),cover=document.querySelector('#cover'),bar=document.querySelector('#bar');
+let player,starting=false;
+try{
+ if(localStorage.getItem('midnight-pump')==='1'){
+  document.querySelector('small').textContent='终焉考场　/　C03 沉没渡口';
+  document.querySelector('section p').innerHTML='WASD 移动　Shift 奔跑　E 互动　Tab 地图<br>方向键或右侧按住鼠标拖动转向，点击面板解谜。';
+  go.textContent='继续沉没渡口';
+ }
+}catch{}
+const embedded=/MicroMessenger|QQ\/|Weibo|; wv\)/i.test(navigator.userAgent);
+if(embedded){
+ const tip='如无法启动，点右上角「…」，选择在浏览器中打开。';
+ document.querySelector('#turn .guide').textContent=tip;
+ statusLine.textContent=tip;
+}
+function installMessage(m){document.querySelector('#install').textContent=m;document.querySelector('#ready').textContent=m}
+const shell=(async()=>{
+ try{
+  await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+  await navigator.serviceWorker.ready;
+  return !!(await caches.match(new URL('index.html?v=9',location.href)));
+ }catch{return false}
+})();
+function size(){
+ let r=pad.getBoundingClientRect();if(!r.width||r.width<r.height)return;
+ const scale=Math.min(devicePixelRatio,1280/r.width,720/r.height);
+ canvas.width=Math.round(scale*r.width);canvas.height=Math.round(scale*r.height);
+}
+function send(s){if(player)player.SendMessage('Midnight','TouchEvent',s)}
+function touch(t,e){
+ e.preventDefault();let r=pad.getBoundingClientRect();
+ if(t==='down')pad.setPointerCapture(e.pointerId);
+ send([t,e.pointerId,Math.round(1280*(e.clientX-r.left)/r.width),Math.round(720*(e.clientY-r.top)/r.height)].join(','));
+}
+pad.onpointerdown=e=>touch('down',e);pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))touch('move',e)};
+pad.onpointerup=pad.onpointercancel=e=>touch('up',e);
+window.oncontextmenu=e=>e.preventDefault();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)send('pause')});
+window.addEventListener('resize',()=>{if(innerHeight>innerWidth)send('pause');size()});
+const parts=[[0, 18903, "74a563087c2f616cd5d67ccb199ef2c2bd9862730e4b383b4fca3747f4efa649"], [1, 438243, "24454a6826a57f574c16894a0803ef58f4042a7bb277ba525e90aaa661e816fe"], [2, 786432, "12bcd879cc2970011318c72e10b026ea575bc23a17b8cc58f791d59ef3d24d1a"], [2, 786432, "c99f4af25d6e64c5e17de071ba72bc7167d6f49d0223cfb9681ab718b896f1f0"], [2, 786432, "4157263ced63b1994a21c3478c33a41b72ab5a6bb51c7a7af79094547680a165"], [2, 303801, "918e396b88828fa7daae514eb4a92c90ae3c3698cbf7f26f1deb1a8058faa58d"], [3, 786432, "e38e7602198cdbc40d8a42bfd27218f855b14c9bc27d86e95899d6da59311caf"], [3, 786432, "0b6e76eb9a9f5c428f85aec9f1f1eeb5f21b1e0d8f87bb869bb1d4c29cc61ce0"], [3, 786432, "6736afc953d252592aa6b2d75905e1c7c82635fafff586eed948c8356e06f289"], [3, 786432, "e38c8d2130d49c4b231396f267b02ee771bf2baadbceb97987d0bb17769572b9"], [3, 786432, "b38a8a7d2eb26ac20a13e548bdef7fa02641424617295334592d0ed92777ff25"], [3, 786432, "48c3cc2d11593abe8d0531cf4f26584ead1562fdec251056181dc70614a16689"], [3, 786432, "ff1719b02c6b72bc0d6ed0b0639c01da68b75b641cd9ce37ca48fce3e6541ce5"], [3, 786432, "9800e5d3d14a7abec56809f87d8ac87e891c9e784970578023319eba66780946"], [3, 786432, "9e8242059baffa57442a8c59a7b46bc199a7dd09a61811c036c576481ed6c731"], [3, 786432, "4e5ed8006527ba6ff83eb971dfc1768ac94ad8727e8a2e71dd4d09381f9716c5"], [3, 207855, "5812094986054bc4e471c83f8ae33d45b8bb416561c9eecc6f605325874342d2"]];
+const cdn='https://cdn.jsdelivr.net/gh/lgh66666/midnight-ward-b02@d8749b9389c988e4518bd22a052cbb134eca4cfe/';
+const buffers=[],counts=parts.map(()=>0),total=parts.reduce((a,p)=>a+p[1],0);
+let alternate=false,saved=true,boot=false,watch;
+function timed(p,ms){
+ let timer;
+ return Promise.race([p,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('timeout')),ms))]).finally(()=>clearTimeout(timer));
+}
+async function valid(b,p){
+ if(b.byteLength!==p[1])return false;
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',b));
+ return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')===p[2];
+}
+async function download(){
+ const store=await timed(Promise.resolve().then(()=>caches.open('ward-parts-v1')),2000).catch(()=>null);
+ let next=0,failed=false,slow=false;
+ const start=Date.now();
+ function paint(){
+  const n=counts.reduce((a,b)=>a+b,0);
+  bar.style.width=85*n/total+'%';
+  statusLine.textContent='载入资源  '+(n/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB · '+Math.floor((Date.now()-start)/1000)+' 秒';
+ }
+ const clock=setInterval(paint,300);
+ async function get(i){
+  const p=parts[i],file='Build/parts/'+p[2].slice(0,16)+'.bin',key=new URL(file,location.href).href;
+  if(buffers[i])return;
+  if(store)try{
+   const hit=await timed(store.match(key),1800);
+   if(hit){
+    const b=await timed(hit.arrayBuffer(),2000);
+    if(await valid(b,p)){buffers[i]=b;counts[i]=b.byteLength;return}
+   }
+  }catch{}
+  let via=alternate;
+  for(let attempt=0;attempt<3;attempt++){
+   const ctrl=new AbortController(),began=Date.now();
+   let idle;
+   function arm(){clearTimeout(idle);idle=setTimeout(()=>ctrl.abort(),attempt===2?15000:7500)}
+   arm();
+   try{
+    const res=await fetch(via?cdn+file:key,{signal:ctrl.signal,credentials:'omit',cache:attempt?'reload':'default'});
+    if(!res.ok)throw Error('HTTP '+res.status);
+    const reader=res.body.getReader(),b=new Uint8Array(p[1]);
+    let pos=0;
+    while(true){
+     const {done,value}=await reader.read();
+     if(done)break;
+     b.set(value,pos);pos+=value.length;counts[i]=pos;arm();
+     if(!via&&!slow&&Date.now()-began>6500&&pos<300000){
+      alternate=slow=true;
+      installMessage('当前线路较慢，后续资源改用备用线路…');
+     }
+    }
+    clearTimeout(idle);
+    if(!await valid(b,p))throw Error('checksum');
+    buffers[i]=b.buffer;
+    if(store)try{await timed(store.put(key,new Response(b)),2500)}catch{saved=false}
+    return;
+   }catch(e){
+    ctrl.abort();counts[i]=0;
+    if(!navigator.onLine||attempt===2)throw e;
+    via=!via;alternate=via;
+    installMessage('网络不稳定，正在切换线路重试…');
+   }finally{clearTimeout(idle)}
+  }
+ }
+ async function worker(){
+  while(!failed&&next<parts.length){
+   try{await get(next++)}catch{failed=true}
+  }
+ }
+ try{paint();await Promise.all([worker(),worker(),worker(),worker()])}finally{clearInterval(clock)}
+ if(failed)throw Error('network');
+ paint();
+ installMessage('资源已就绪');
+ shell.then(ok=>{if(ok&&saved&&store)installMessage('离线资源已就绪 · 可添加到主屏幕')});
+}
+async function makeURL(kind,type){
+ let blob=new Blob(buffers.filter((_,i)=>parts[i][0]===kind),{type});
+ if(kind>=2)blob=new Blob([await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()],{type});
+ return URL.createObjectURL(blob);
+}
+function fail(e){
+ console.error(e);
+ statusLine.textContent=e.message==='compat'?'请更新 Safari 或 Chrome，需支持 WebGL 2 和 gzip 解压。':boot?'启动失败，请关闭其他标签页后重新加载。':'下载中断，请检查网络后继续。';
+ installMessage(embedded?'点右上角「…」，在系统浏览器中打开。':'已完成的资源块可复用。');
+ go.disabled=false;starting=false;
+ go.textContent=boot?'重新加载':'继续下载';
+ if(boot)go.onclick=()=>location.reload();
+}
+go.onclick=async()=>{
+ if(starting)return;starting=true;go.disabled=true;go.textContent='正在载入…';size();
+ try{
+ if(!window.DecompressionStream||!canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})){boot=true;throw Error('compat')}
+ installMessage('下载期间请保持页面打开');
+ await download();
+ boot=true;
+ watch=setTimeout(()=>fail(Error('startup timeout')),60000);
+ statusLine.textContent='正在解压病区…';
+ const loader=await makeURL(0,'text/javascript');
+ await timed(new Promise((resolve,reject)=>{
+  const tag=document.createElement('script');
+  tag.onload=resolve;tag.onerror=reject;tag.src=loader;document.head.append(tag);
+ }),8000);
+ const framework=await makeURL(1,'text/javascript');
+ const data=await makeURL(2,'application/octet-stream');
+ const code=await makeURL(3,'application/wasm');
+ buffers.length=0;
+ statusLine.textContent='正在启动引擎…';
+
+ player=await createUnityInstance(canvas,{dataUrl:data,frameworkUrl:framework,codeUrl:code,streamingAssetsUrl:'StreamingAssets',companyName:'FinalExam',productName:'B02',productVersion:'0.7',matchWebGLToCanvasSize:false,webglContextAttributes:{alpha:false,antialias:false,preserveDrawingBuffer:false}},p=>{
+ bar.style.width=(85+p*15)+'%';statusLine.textContent=p<.9?'正在加载病区  '+Math.round(85+p*15)+'%':'正在初始化光照与音效…'
+ });
+ clearTimeout(watch);size();cover.hidden=true;canvas.focus();window.gameReady=true;
+ }catch(e){clearTimeout(watch);fail(e)}
+}
+const keys=new Set();
+let moving=false,turning=false,tx=0,ty=0;
+const emit=(kind,id,x,y)=>send([kind,id,x,y].join(','));
+function tapAt(x,y){emit('down',901,x,y);emit('up',901,x,y)}
+function walk(){
+ const x=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+ const y=Number(keys.has('KeyS'))-Number(keys.has('KeyW'));
+ if(!x&&!y){if(moving)emit('up',902,175,503);moving=false;return}
+ if(!moving){emit('down',902,175,503);moving=true}
+ const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')?105:82)/Math.hypot(x,y);
+ emit('move',902,175+Math.round(x*speed),503+Math.round(y*speed));
+}
+function stopInput(){
+ keys.clear();walk();
+ if(turning)emit('up',903,tx,ty);
+ turning=false;
+}
+const controls={KeyE:[1100,550],KeyF:[1190,290],KeyN:[1190,190],Tab:[1070,60],Escape:[1200,60]};
+const movement=['KeyA','KeyD','KeyW','KeyS','ShiftLeft','ShiftRight'];
+const arrows=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+window.addEventListener('keydown',e=>{
+ if(!window.gameReady||e.metaKey||e.ctrlKey||e.altKey)return;
+ const code=e.code;
+ if(!controls[code]&&!movement.includes(code)&&!arrows.includes(code))return;
+ e.preventDefault();e.stopPropagation();
+ if(e.repeat)return;
+ if(controls[code]){
+  if(['Tab','Escape','KeyE'].includes(code))stopInput();
+  tapAt(...controls[code]);return;
+ }
+ keys.add(code);if(movement.includes(code))walk();
+},true);
+window.addEventListener('keyup',e=>{if(keys.delete(e.code)&&movement.includes(e.code))walk()},true);
+window.addEventListener('blur',stopInput);
+pad.addEventListener('pointerdown',stopInput,true);
+let prev=0;
+function turn(now){
+ const x=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
+ const y=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
+ if(x||y){
+  if(!turning){tx=710;ty=175;emit('down',903,tx,ty);turning=true}
+  const v=Math.round(Math.min(now-prev,60)*.79);
+  tx+=x*v;ty+=y*v;emit('move',903,tx,ty);
+ }else if(turning){emit('up',903,tx,ty);turning=false}
+ prev=now;requestAnimationFrame(turn);
+}
+requestAnimationFrame(turn);
+</script></html>
+
+
+
+
+
